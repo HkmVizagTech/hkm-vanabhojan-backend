@@ -9,7 +9,7 @@ const TEMPLATES = Object.freeze({
   ACCEPTED_MALE: 'vb_accepted_male',
   ACCEPTED_FEMALE: 'vb_accepted_female',
   REJECTED: 'vb_rejected',
-  REMINDER: 'vb_reminder',
+  REMINDER: 'vb_reminder_vizag',
   TEAM_WELCOME: 'vb_team_welcome',
   QR_PASS: 'vb_qr_pass',
   CERTIFICATE: 'vb_certificate',

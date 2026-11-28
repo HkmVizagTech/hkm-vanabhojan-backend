@@ -164,9 +164,16 @@ async function removeByName(name) {
 }
 
 /** Bulk reminder to every paid registration with a valid number. Sequential to respect provider limits. */
+/**
+ * Who a reminder goes to: people whose payment is confirmed AND whose registration has been accepted. That leaves out rejected people
+ * (still waiting for a refund) and students whose ID is not approved yet (they have no QR). Family members share the payer's number
+ * and are covered by the payer's message.
+ */
+const reminderAudience = scope => ({ paymentStatus: PAYMENT_STATUS.PAID, adminAction: ADMIN_ACTIONS.ACCEPTED, groupLeadId: null, ...scope });
+
 async function sendReminders(time) {
   // Current edition only: last year's attendees must not get this year's reminder.
-  const paid = await Candidate.find({ paymentStatus: PAYMENT_STATUS.PAID, ...(await eventFilter()) });
+  const paid = await Candidate.find(reminderAudience(await eventFilter()));
   const results = [];
   for (const candidate of paid) {
     const outcome = await whatsapp.sendReminder(candidate, time);
@@ -175,4 +182,4 @@ async function sendReminders(time) {
   return { total: paid.length, valid: results.filter(r => r.status === 'sent').length, results };
 }
 
-module.exports = { qrFor, sendQr, eventFilter, findOrFail, list, paymentStatusFor, accept, reject, refund, update, remove, removeByName, sendReminders };
+module.exports = { qrFor, sendQr, eventFilter, findOrFail, list, paymentStatusFor, accept, reject, refund, update, remove, removeByName, sendReminders, reminderAudience };

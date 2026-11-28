@@ -68,6 +68,7 @@ const candidateSchema = new Schema(
     adminAttendanceBy: String,
     team: String, // Vanabhojanam team, given to male attendees at their first scan
     teamNotifiedAt: Date,
+    reminderKey: String, // the scheduled reminder this person has already been sent, so a restart never sends it twice
 
     // student id card (Cloudflare R2)
     studentIdCardKey: String, // object key in R2; a short-lived signed URL is produced on read

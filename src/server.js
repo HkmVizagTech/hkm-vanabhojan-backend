@@ -2,6 +2,7 @@ const { env, integrations } = require('./config/env');
 const { connectDb, disconnectDb } = require('./config/db');
 const { createApp } = require('./app');
 const { startPaymentReconciler, stopPaymentReconciler } = require('./jobs/paymentReconciler');
+const { startScheduledSends, stopScheduledSends } = require('./jobs/scheduledSends');
 const logger = require('./utils/logger');
 
 async function main() {
@@ -12,6 +13,7 @@ async function main() {
   const app = createApp();
   const server = app.listen(env.PORT, '0.0.0.0', () => logger.info({ port: env.PORT, env: env.NODE_ENV }, 'Server listening'));
   startPaymentReconciler();
+  startScheduledSends();
 
   let closing = false;
   const shutdown = async signal => {
@@ -19,6 +21,7 @@ async function main() {
     closing = true;
     logger.info({ signal }, 'Shutting down');
     stopPaymentReconciler();
+    stopScheduledSends();
     server.close(async () => {
       await disconnectDb();
       process.exit(0);
