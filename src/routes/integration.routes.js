@@ -54,7 +54,7 @@ router.get('/attendees', publicLimiter, requireIntegrationKey, async (req, res) 
  *               no date of birth, no ID card, no payment data.
  */
 router.get('/person', publicLimiter, requireIntegrationKey, async (req, res) => {
-  const phone = String(req.query.phone || '').replace(/D/g, '').slice(-10);
+  const phone = String(req.query.phone || '').replace(/\D/g, '').slice(-10);
   if (!/^[6-9][0-9]{9}$/.test(phone)) throw ApiError.badRequest('phone must be a 10-digit mobile number');
 
   const rows = await Candidate.find({ whatsappNumber: { $in: ['91' + phone, phone, '+91' + phone] } })
