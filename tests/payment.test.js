@@ -122,6 +122,31 @@ describe('verify-payment', () => {
   });
 });
 
+describe('payment-return (redirect checkout fallback)', () => {
+  beforeEach(() => api().post('/users/create-order').send({ formData: workingForm() }));
+
+  it('confirms a correctly signed payment and sends the person to the thank-you page', async () => {
+    const res = await api()
+      .post('/users/payment-return?to=https://evil.example')
+      .type('form')
+      .send({ razorpay_order_id: 'order_TEST1', razorpay_payment_id: 'pay_TEST1', razorpay_signature: sign('rzp_test_secret', 'order_TEST1|pay_TEST1') });
+    expect(res.status).toBe(303);
+    expect(res.headers.location).toMatch(/\/thankyou\/pay_TEST1$/);
+    expect(res.headers.location).not.toContain('evil.example');
+    expect((await Candidate.findOne({ orderId: 'order_TEST1' })).paymentStatus).toBe('Paid');
+  });
+
+  it('sends a failed or forged result back to the form and leaves the candidate pending', async () => {
+    const res = await api()
+      .post('/users/payment-return')
+      .type('form')
+      .send({ 'error[description]': 'Payment cancelled', razorpay_order_id: 'order_TEST1', razorpay_payment_id: 'pay_TEST1', razorpay_signature: 'f'.repeat(64) });
+    expect(res.status).toBe(303);
+    expect(res.headers.location).toMatch(/\?payment=failed&reason=Payment%20cancelled$/);
+    expect((await Candidate.findOne({ orderId: 'order_TEST1' })).paymentStatus).toBe('Pending');
+  });
+});
+
 describe('webhook', () => {
   const send = (event, payload, signature) => {
     const raw = JSON.stringify({ event, payload });

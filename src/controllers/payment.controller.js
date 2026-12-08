@@ -5,7 +5,7 @@ const candidates = require('../services/candidate.service');
 const { handleWebhook } = require('../services/webhook.service');
 const ApiError = require('../utils/ApiError');
 const logger = require('../utils/logger');
-const { PAYMENT_STATUS } = require('../config/constants');
+const { PAYMENT_STATUS, REGISTRATION_URL } = require('../config/constants');
 const { env, integrations } = require('../config/env');
 
 const summary = c => ({
@@ -45,6 +45,37 @@ exports.verifyPayment = async (req, res) => {
 
   const { candidate: result, changed } = await payments.markPaid(candidate._id, { paymentId, source: 'manual' });
   res.json({ message: changed ? 'success' : 'Already Registered', candidate: summary(result) });
+};
+
+/** Where to send the person after Razorpay's redirect checkout: the site they paid from, if it is one of ours. */
+const returnSite = to => {
+  const ours = env.CORS_ORIGINS.split(',').map(o => o.trim().replace(/\/+$/, '')).filter(o => /^https?:\/\//.test(o));
+  const wanted = String(to || '').replace(/\/+$/, '');
+  if (ours.includes(wanted)) return wanted;
+  return ours.find(o => o.startsWith('https://')) || REGISTRATION_URL.replace(/\/+$/, '');
+};
+
+/**
+ * Return leg of Razorpay's redirect checkout, the fallback the site uses when the checkout window cannot open in a
+ * browser (blocked script, strict privacy settings). Razorpay POSTs the result here; we confirm it and send the person
+ * back to the thank-you page. The webhook and the background check still confirm the payment if this step is missed.
+ */
+exports.paymentReturn = async (req, res) => {
+  const site = returnSite(req.query.to);
+  const body = req.body || {};
+  const { razorpay_order_id: orderId, razorpay_payment_id: paymentId, razorpay_signature: signature } = body;
+  if (orderId && paymentId && signature && payments.verifyCheckoutSignature({ orderId, paymentId, signature })) {
+    const candidate = await Candidate.findOne({ orderId });
+    if (candidate) {
+      await payments
+        .markPaid(candidate._id, { paymentId, source: 'manual' })
+        .catch(err => logger.warn({ err, orderId }, 'payment return: could not mark paid, the webhook or background check will'));
+    }
+    return res.redirect(303, `${site}/thankyou/${encodeURIComponent(paymentId)}`);
+  }
+  const reason = body.error?.description || body['error[description]'] || 'The payment was not completed.';
+  logger.info({ orderId: body.error?.metadata?.order_id, reason }, 'payment return: not paid');
+  return res.redirect(303, `${site}/?payment=failed&reason=${encodeURIComponent(reason)}`);
 };
 
 /** Razorpay server-to-server webhook. `req.body` is the raw Buffer (see app.js). */

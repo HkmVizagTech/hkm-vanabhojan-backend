@@ -21,6 +21,8 @@ router.post(
   controller.createOrderWithFile
 );
 router.post('/verify-payment', publicLimiter, validate({ body: schemas.paymentCallback }), controller.verifyPayment);
+// Razorpay redirect checkout posts the result here (form-encoded), then the person is sent back to the site.
+router.post('/payment-return', publicLimiter, controller.paymentReturn);
 router.post('/verify-payment-immediately', publicLimiter, validate({ body: schemas.immediateVerify }), controller.verifyImmediately);
 router.get('/verify-payment/:id', publicLimiter, controller.paymentStatus);
 
